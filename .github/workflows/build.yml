@@ -46,14 +46,30 @@ jobs:
       - name: Locate Gradle project
         shell: bash
         run: |
-          # Cari folder yang berisi settings.gradle(.kts), jadi tidak masalah
-          # kalau project ada di dalam subfolder (mis. LumiGallery/).
-          SETTINGS="$(find . -maxdepth 3 -type f \( -name settings.gradle.kts -o -name settings.gradle \) -not -path './.git/*' | sort | head -n 1)"
+          find_settings() {
+            find . -maxdepth 4 -type f \( -name settings.gradle.kts -o -name settings.gradle \) \
+              -not -path './.git/*' -not -path './.github/*' | sort | head -n 1
+          }
+
+          SETTINGS="$(find_settings)"
+
+          # Fallback: kalau yang ter-upload ke repo masih berupa file .zip, ekstrak otomatis.
+          if [ -z "$SETTINGS" ]; then
+            ZIP="$(find . -maxdepth 2 -type f -name '*.zip' -not -path './.git/*' | sort | head -n 1)"
+            if [ -n "$ZIP" ]; then
+              echo "Project belum diekstrak, mengekstrak $ZIP ke ./_project"
+              mkdir -p _project
+              unzip -q -o "$ZIP" -d _project
+              SETTINGS="$(find_settings)"
+            fi
+          fi
+
           if [ -z "$SETTINGS" ]; then
             echo "::error::settings.gradle(.kts) tidak ditemukan di repo. Isi repo:"
             ls -la
             exit 1
           fi
+
           DIR="$(dirname "$SETTINGS")"
           echo "Gradle project dir: $DIR"
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
