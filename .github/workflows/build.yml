@@ -27,12 +27,20 @@ jobs:
       - name: Accept Android SDK licenses and install SDK
         shell: bash
         run: |
+          # GitHub menjalankan bash dengan "-e -o pipefail". "yes" akan mati kena
+          # SIGPIPE (exit 141) saat sdkmanager selesai membaca, dan itu bikin
+          # step gagal walau lisensinya sudah "accepted". Matikan pipefail di sini.
+          set +o pipefail
+
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
             SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           fi
           echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
+
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+
+          set -e
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
